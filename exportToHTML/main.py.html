@@ -1,0 +1,181 @@
+<html>
+<head>
+<title>main.py</title>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+<style type="text/css">
+.s0 { color: #cf8e6d;}
+.s1 { color: #bcbec4;}
+.s2 { color: #bcbec4;}
+.s3 { color: #7a7e85;}
+.s4 { color: #6aab73;}
+.s5 { color: #5f826b; font-style: italic;}
+.s6 { color: #2aacb8;}
+</style>
+</head>
+<body bgcolor="#1e1f22">
+<table CELLSPACING=0 CELLPADDING=5 COLS=1 WIDTH="100%" BGCOLOR="#606060" >
+<tr><td><center>
+<font face="Arial, Helvetica" color="#000000">
+main.py</font>
+</center></td></tr></table>
+<pre><span class="s0">from </span><span class="s1">fastapi </span><span class="s0">import </span><span class="s1">FastAPI</span><span class="s2">, </span><span class="s1">Request</span><span class="s2">, </span><span class="s1">Depends</span><span class="s2">, </span><span class="s1">HTTPException</span>
+<span class="s0">from </span><span class="s1">fastapi</span><span class="s2">.</span><span class="s1">responses </span><span class="s0">import </span><span class="s1">JSONResponse</span><span class="s2">, </span><span class="s1">RedirectResponse</span>
+<span class="s0">from </span><span class="s1">authlib</span><span class="s2">.</span><span class="s1">integrations</span><span class="s2">.</span><span class="s1">starlette_client </span><span class="s0">import </span><span class="s1">OAuth</span>
+<span class="s0">from </span><span class="s1">starlette</span><span class="s2">.</span><span class="s1">middleware</span><span class="s2">.</span><span class="s1">sessions </span><span class="s0">import </span><span class="s1">SessionMiddleware</span>
+<span class="s0">from </span><span class="s1">sqlalchemy</span><span class="s2">.</span><span class="s1">orm </span><span class="s0">import </span><span class="s1">Session</span>
+<span class="s0">from </span><span class="s1">models </span><span class="s0">import </span><span class="s1">User</span><span class="s2">, </span><span class="s1">get_db</span>
+<span class="s0">import </span><span class="s1">os</span>
+<span class="s0">from </span><span class="s1">dotenv </span><span class="s0">import </span><span class="s1">load_dotenv</span>
+<span class="s0">from </span><span class="s1">fastapi</span><span class="s2">.</span><span class="s1">middleware</span><span class="s2">.</span><span class="s1">cors </span><span class="s0">import </span><span class="s1">CORSMiddleware</span>
+
+<span class="s3"># Load environment variables first</span>
+<span class="s1">load_dotenv</span><span class="s2">()</span>
+
+<span class="s3"># Create FastAPI app</span>
+<span class="s1">app </span><span class="s2">= </span><span class="s1">FastAPI</span><span class="s2">(</span><span class="s1">title</span><span class="s2">=</span><span class="s4">&quot;OAuth 2.0 Google Authentication API&quot;</span><span class="s2">)</span>
+
+<span class="s3"># Add CORS middleware (after app is created)</span>
+
+
+<span class="s3"># Session middleware</span>
+<span class="s1">app</span><span class="s2">.</span><span class="s1">add_middleware</span><span class="s2">(</span><span class="s1">SessionMiddleware</span><span class="s2">, </span><span class="s1">secret_key</span><span class="s2">=</span><span class="s1">os</span><span class="s2">.</span><span class="s1">getenv</span><span class="s2">(</span><span class="s4">'SECRET_KEY'</span><span class="s2">))</span>
+
+<span class="s3"># OAuth setup</span>
+<span class="s1">oauth </span><span class="s2">= </span><span class="s1">OAuth</span><span class="s2">()</span>
+<span class="s1">oauth</span><span class="s2">.</span><span class="s1">register</span><span class="s2">(</span>
+    <span class="s1">name</span><span class="s2">=</span><span class="s4">'google'</span><span class="s2">,</span>
+    <span class="s1">client_id</span><span class="s2">=</span><span class="s1">os</span><span class="s2">.</span><span class="s1">getenv</span><span class="s2">(</span><span class="s4">'GOOGLE_CLIENT_ID'</span><span class="s2">),</span>
+    <span class="s1">client_secret</span><span class="s2">=</span><span class="s1">os</span><span class="s2">.</span><span class="s1">getenv</span><span class="s2">(</span><span class="s4">'GOOGLE_CLIENT_SECRET'</span><span class="s2">),</span>
+    <span class="s1">server_metadata_url</span><span class="s2">=</span><span class="s4">'https://accounts.google.com/.well-known/openid-configuration'</span><span class="s2">,  </span><span class="s3"># Fixed: dash not underscore</span>
+    <span class="s1">client_kwargs</span><span class="s2">={</span><span class="s4">'scope'</span><span class="s2">: </span><span class="s4">'openid email profile'</span><span class="s2">}</span>
+<span class="s2">)</span>
+
+<span class="s3"># Auth endpoints</span>
+<span class="s2">@</span><span class="s1">app</span><span class="s2">.</span><span class="s1">get</span><span class="s2">(</span><span class="s4">&quot;/auth/login&quot;</span><span class="s2">)</span>
+<span class="s0">async def </span><span class="s1">login</span><span class="s2">(</span><span class="s1">request</span><span class="s2">: </span><span class="s1">Request</span><span class="s2">):</span>
+    <span class="s5">&quot;&quot;&quot;Initiate Google OAuth login&quot;&quot;&quot;</span>
+    <span class="s1">redirect_uri </span><span class="s2">= </span><span class="s1">request</span><span class="s2">.</span><span class="s1">url_for</span><span class="s2">(</span><span class="s4">'auth_callback'</span><span class="s2">)</span>
+    <span class="s1">print</span><span class="s2">(</span><span class="s4">&quot;Redirect URI being used:&quot;</span><span class="s2">, </span><span class="s1">redirect_uri</span><span class="s2">)</span>
+    <span class="s0">return await </span><span class="s1">oauth</span><span class="s2">.</span><span class="s1">google</span><span class="s2">.</span><span class="s1">authorize_redirect</span><span class="s2">(</span><span class="s1">request</span><span class="s2">, </span><span class="s1">redirect_uri</span><span class="s2">)</span>
+
+<span class="s2">@</span><span class="s1">app</span><span class="s2">.</span><span class="s1">get</span><span class="s2">(</span><span class="s4">&quot;/auth/callback&quot;</span><span class="s2">)</span>
+<span class="s0">async def </span><span class="s1">auth_callback</span><span class="s2">(</span><span class="s1">request</span><span class="s2">: </span><span class="s1">Request</span><span class="s2">, </span><span class="s1">db</span><span class="s2">: </span><span class="s1">Session </span><span class="s2">= </span><span class="s1">Depends</span><span class="s2">(</span><span class="s1">get_db</span><span class="s2">)):</span>
+    <span class="s5">&quot;&quot;&quot;Handle Google OAuth callback&quot;&quot;&quot;</span>
+    <span class="s0">try</span><span class="s2">:</span>
+        <span class="s1">token </span><span class="s2">= </span><span class="s0">await </span><span class="s1">oauth</span><span class="s2">.</span><span class="s1">google</span><span class="s2">.</span><span class="s1">authorize_access_token</span><span class="s2">(</span><span class="s1">request</span><span class="s2">)</span>
+        <span class="s1">user_info </span><span class="s2">= </span><span class="s1">token</span><span class="s2">.</span><span class="s1">get</span><span class="s2">(</span><span class="s4">'userinfo'</span><span class="s2">)</span>
+
+        <span class="s0">if not </span><span class="s1">user_info</span><span class="s2">:</span>
+            <span class="s0">raise </span><span class="s1">HTTPException</span><span class="s2">(</span><span class="s1">status_code</span><span class="s2">=</span><span class="s6">400</span><span class="s2">, </span><span class="s1">detail</span><span class="s2">=</span><span class="s4">&quot;Failed to get user info&quot;</span><span class="s2">)</span>
+
+        <span class="s3"># Check if user exists</span>
+        <span class="s1">existing_user </span><span class="s2">= </span><span class="s1">db</span><span class="s2">.</span><span class="s1">query</span><span class="s2">(</span><span class="s1">User</span><span class="s2">).</span><span class="s1">filter</span><span class="s2">(</span><span class="s1">User</span><span class="s2">.</span><span class="s1">email </span><span class="s2">== </span><span class="s1">user_info</span><span class="s2">[</span><span class="s4">'email'</span><span class="s2">]).</span><span class="s1">first</span><span class="s2">()</span>
+
+        <span class="s0">if not </span><span class="s1">existing_user</span><span class="s2">:</span>
+            <span class="s3"># Create new user (sign up)</span>
+            <span class="s1">new_user </span><span class="s2">= </span><span class="s1">User</span><span class="s2">(</span>
+                <span class="s1">email</span><span class="s2">=</span><span class="s1">user_info</span><span class="s2">[</span><span class="s4">'email'</span><span class="s2">],</span>
+                <span class="s1">name</span><span class="s2">=</span><span class="s1">user_info</span><span class="s2">[</span><span class="s4">'name'</span><span class="s2">],</span>
+                <span class="s1">google_id</span><span class="s2">=</span><span class="s1">user_info</span><span class="s2">[</span><span class="s4">'sub'</span><span class="s2">]</span>
+            <span class="s2">)</span>
+            <span class="s1">db</span><span class="s2">.</span><span class="s1">add</span><span class="s2">(</span><span class="s1">new_user</span><span class="s2">)</span>
+            <span class="s1">db</span><span class="s2">.</span><span class="s1">commit</span><span class="s2">()</span>
+            <span class="s1">db</span><span class="s2">.</span><span class="s1">refresh</span><span class="s2">(</span><span class="s1">new_user</span><span class="s2">)</span>
+            <span class="s1">user_data </span><span class="s2">= </span><span class="s1">new_user</span>
+            <span class="s1">is_new_user </span><span class="s2">= </span><span class="s0">True</span>
+        <span class="s0">else</span><span class="s2">:</span>
+            <span class="s3"># Existing user (sign in)</span>
+            <span class="s1">user_data </span><span class="s2">= </span><span class="s1">existing_user</span>
+            <span class="s1">is_new_user </span><span class="s2">= </span><span class="s0">False</span>
+
+        <span class="s3"># Store user in session</span>
+        <span class="s1">request</span><span class="s2">.</span><span class="s1">session</span><span class="s2">[</span><span class="s4">'user'</span><span class="s2">] = {</span>
+            <span class="s4">'id'</span><span class="s2">: </span><span class="s1">user_data</span><span class="s2">.</span><span class="s1">id</span><span class="s2">,</span>
+            <span class="s4">'email'</span><span class="s2">: </span><span class="s1">user_data</span><span class="s2">.</span><span class="s1">email</span><span class="s2">,</span>
+            <span class="s4">'name'</span><span class="s2">: </span><span class="s1">user_data</span><span class="s2">.</span><span class="s1">name</span><span class="s2">,</span>
+            <span class="s4">'google_id'</span><span class="s2">: </span><span class="s1">user_data</span><span class="s2">.</span><span class="s1">google_id</span>
+        <span class="s2">}</span>
+
+        <span class="s0">return </span><span class="s1">JSONResponse</span><span class="s2">({</span>
+            <span class="s4">&quot;success&quot;</span><span class="s2">: </span><span class="s0">True</span><span class="s2">,</span>
+            <span class="s4">&quot;message&quot;</span><span class="s2">: </span><span class="s4">&quot;Successfully authenticated&quot;</span><span class="s2">,</span>
+            <span class="s4">&quot;user&quot;</span><span class="s2">: {</span>
+                <span class="s4">&quot;id&quot;</span><span class="s2">: </span><span class="s1">user_data</span><span class="s2">.</span><span class="s1">id</span><span class="s2">,</span>
+                <span class="s4">&quot;email&quot;</span><span class="s2">: </span><span class="s1">user_data</span><span class="s2">.</span><span class="s1">email</span><span class="s2">,</span>
+                <span class="s4">&quot;name&quot;</span><span class="s2">: </span><span class="s1">user_data</span><span class="s2">.</span><span class="s1">name</span>
+            <span class="s2">},</span>
+            <span class="s4">&quot;is_new_user&quot;</span><span class="s2">: </span><span class="s1">is_new_user</span>
+        <span class="s2">})</span>
+
+    <span class="s0">except </span><span class="s1">Exception </span><span class="s0">as </span><span class="s1">e</span><span class="s2">:</span>
+        <span class="s0">raise </span><span class="s1">HTTPException</span><span class="s2">(</span><span class="s1">status_code</span><span class="s2">=</span><span class="s6">400</span><span class="s2">, </span><span class="s1">detail</span><span class="s2">=</span><span class="s4">f&quot;Authentication failed: </span><span class="s0">{</span><span class="s1">str</span><span class="s2">(</span><span class="s1">e</span><span class="s2">)</span><span class="s0">}</span><span class="s4">&quot;</span><span class="s2">)</span>
+
+<span class="s2">@</span><span class="s1">app</span><span class="s2">.</span><span class="s1">post</span><span class="s2">(</span><span class="s4">&quot;/auth/logout&quot;</span><span class="s2">)</span>
+<span class="s0">async def </span><span class="s1">logout</span><span class="s2">(</span><span class="s1">request</span><span class="s2">: </span><span class="s1">Request</span><span class="s2">):</span>
+    <span class="s5">&quot;&quot;&quot;Logout user&quot;&quot;&quot;</span>
+    <span class="s1">request</span><span class="s2">.</span><span class="s1">session</span><span class="s2">.</span><span class="s1">pop</span><span class="s2">(</span><span class="s4">'user'</span><span class="s2">, </span><span class="s0">None</span><span class="s2">)</span>
+    <span class="s0">return </span><span class="s1">JSONResponse</span><span class="s2">({</span><span class="s4">&quot;success&quot;</span><span class="s2">: </span><span class="s0">True</span><span class="s2">, </span><span class="s4">&quot;message&quot;</span><span class="s2">: </span><span class="s4">&quot;Successfully logged out&quot;</span><span class="s2">})</span>
+
+<span class="s2">@</span><span class="s1">app</span><span class="s2">.</span><span class="s1">get</span><span class="s2">(</span><span class="s4">&quot;/auth/me&quot;</span><span class="s2">)</span>
+<span class="s0">async def </span><span class="s1">get_current_user</span><span class="s2">(</span><span class="s1">request</span><span class="s2">: </span><span class="s1">Request</span><span class="s2">):</span>
+    <span class="s5">&quot;&quot;&quot;Get current authenticated user&quot;&quot;&quot;</span>
+    <span class="s1">user </span><span class="s2">= </span><span class="s1">request</span><span class="s2">.</span><span class="s1">session</span><span class="s2">.</span><span class="s1">get</span><span class="s2">(</span><span class="s4">'user'</span><span class="s2">)</span>
+    <span class="s0">if not </span><span class="s1">user</span><span class="s2">:</span>
+        <span class="s0">raise </span><span class="s1">HTTPException</span><span class="s2">(</span><span class="s1">status_code</span><span class="s2">=</span><span class="s6">401</span><span class="s2">, </span><span class="s1">detail</span><span class="s2">=</span><span class="s4">&quot;Not authenticated&quot;</span><span class="s2">)</span>
+    <span class="s0">return </span><span class="s1">JSONResponse</span><span class="s2">({</span><span class="s4">&quot;user&quot;</span><span class="s2">: </span><span class="s1">user</span><span class="s2">})</span>
+
+<span class="s2">@</span><span class="s1">app</span><span class="s2">.</span><span class="s1">get</span><span class="s2">(</span><span class="s4">&quot;/auth/status&quot;</span><span class="s2">)</span>
+<span class="s0">async def </span><span class="s1">auth_status</span><span class="s2">(</span><span class="s1">request</span><span class="s2">: </span><span class="s1">Request</span><span class="s2">):</span>
+    <span class="s5">&quot;&quot;&quot;Check authentication status&quot;&quot;&quot;</span>
+    <span class="s1">user </span><span class="s2">= </span><span class="s1">request</span><span class="s2">.</span><span class="s1">session</span><span class="s2">.</span><span class="s1">get</span><span class="s2">(</span><span class="s4">'user'</span><span class="s2">)</span>
+    <span class="s0">return </span><span class="s1">JSONResponse</span><span class="s2">({</span>
+        <span class="s4">&quot;authenticated&quot;</span><span class="s2">: </span><span class="s1">user </span><span class="s0">is not None</span><span class="s2">,</span>
+        <span class="s4">&quot;user&quot;</span><span class="s2">: </span><span class="s1">user </span><span class="s0">if </span><span class="s1">user </span><span class="s0">else None</span>
+    <span class="s2">})</span>
+
+<span class="s3"># User management endpoints</span>
+<span class="s2">@</span><span class="s1">app</span><span class="s2">.</span><span class="s1">get</span><span class="s2">(</span><span class="s4">&quot;/users/profile&quot;</span><span class="s2">)</span>
+<span class="s0">async def </span><span class="s1">get_profile</span><span class="s2">(</span><span class="s1">request</span><span class="s2">: </span><span class="s1">Request</span><span class="s2">, </span><span class="s1">db</span><span class="s2">: </span><span class="s1">Session </span><span class="s2">= </span><span class="s1">Depends</span><span class="s2">(</span><span class="s1">get_db</span><span class="s2">)):</span>
+    <span class="s5">&quot;&quot;&quot;Get user profile with full details&quot;&quot;&quot;</span>
+    <span class="s1">session_user </span><span class="s2">= </span><span class="s1">request</span><span class="s2">.</span><span class="s1">session</span><span class="s2">.</span><span class="s1">get</span><span class="s2">(</span><span class="s4">'user'</span><span class="s2">)</span>
+    <span class="s0">if not </span><span class="s1">session_user</span><span class="s2">:</span>
+        <span class="s0">raise </span><span class="s1">HTTPException</span><span class="s2">(</span><span class="s1">status_code</span><span class="s2">=</span><span class="s6">401</span><span class="s2">, </span><span class="s1">detail</span><span class="s2">=</span><span class="s4">&quot;Not authenticated&quot;</span><span class="s2">)</span>
+
+    <span class="s1">user </span><span class="s2">= </span><span class="s1">db</span><span class="s2">.</span><span class="s1">query</span><span class="s2">(</span><span class="s1">User</span><span class="s2">).</span><span class="s1">filter</span><span class="s2">(</span><span class="s1">User</span><span class="s2">.</span><span class="s1">id </span><span class="s2">== </span><span class="s1">session_user</span><span class="s2">[</span><span class="s4">'id'</span><span class="s2">]).</span><span class="s1">first</span><span class="s2">()</span>
+    <span class="s0">if not </span><span class="s1">user</span><span class="s2">:</span>
+        <span class="s0">raise </span><span class="s1">HTTPException</span><span class="s2">(</span><span class="s1">status_code</span><span class="s2">=</span><span class="s6">404</span><span class="s2">, </span><span class="s1">detail</span><span class="s2">=</span><span class="s4">&quot;User not found&quot;</span><span class="s2">)</span>
+
+    <span class="s0">return </span><span class="s1">JSONResponse</span><span class="s2">({</span>
+        <span class="s4">&quot;id&quot;</span><span class="s2">: </span><span class="s1">user</span><span class="s2">.</span><span class="s1">id</span><span class="s2">,</span>
+        <span class="s4">&quot;email&quot;</span><span class="s2">: </span><span class="s1">user</span><span class="s2">.</span><span class="s1">email</span><span class="s2">,</span>
+        <span class="s4">&quot;name&quot;</span><span class="s2">: </span><span class="s1">user</span><span class="s2">.</span><span class="s1">name</span><span class="s2">,</span>
+        <span class="s4">&quot;google_id&quot;</span><span class="s2">: </span><span class="s1">user</span><span class="s2">.</span><span class="s1">google_id</span><span class="s2">,</span>
+        <span class="s4">&quot;created_at&quot;</span><span class="s2">: </span><span class="s1">user</span><span class="s2">.</span><span class="s1">created_at</span><span class="s2">.</span><span class="s1">isoformat</span><span class="s2">()</span>
+    <span class="s2">})</span>
+
+<span class="s2">@</span><span class="s1">app</span><span class="s2">.</span><span class="s1">get</span><span class="s2">(</span><span class="s4">&quot;/users/all&quot;</span><span class="s2">)</span>
+<span class="s0">async def </span><span class="s1">get_all_users</span><span class="s2">(</span><span class="s1">db</span><span class="s2">: </span><span class="s1">Session </span><span class="s2">= </span><span class="s1">Depends</span><span class="s2">(</span><span class="s1">get_db</span><span class="s2">)):</span>
+    <span class="s5">&quot;&quot;&quot;Get all users (admin endpoint)&quot;&quot;&quot;</span>
+    <span class="s1">users </span><span class="s2">= </span><span class="s1">db</span><span class="s2">.</span><span class="s1">query</span><span class="s2">(</span><span class="s1">User</span><span class="s2">).</span><span class="s1">all</span><span class="s2">()</span>
+    <span class="s0">return </span><span class="s1">JSONResponse</span><span class="s2">({</span>
+        <span class="s4">&quot;users&quot;</span><span class="s2">: [</span>
+            <span class="s2">{</span>
+                <span class="s4">&quot;id&quot;</span><span class="s2">: </span><span class="s1">user</span><span class="s2">.</span><span class="s1">id</span><span class="s2">,</span>
+                <span class="s4">&quot;email&quot;</span><span class="s2">: </span><span class="s1">user</span><span class="s2">.</span><span class="s1">email</span><span class="s2">,</span>
+                <span class="s4">&quot;name&quot;</span><span class="s2">: </span><span class="s1">user</span><span class="s2">.</span><span class="s1">name</span><span class="s2">,</span>
+                <span class="s4">&quot;created_at&quot;</span><span class="s2">: </span><span class="s1">user</span><span class="s2">.</span><span class="s1">created_at</span><span class="s2">.</span><span class="s1">isoformat</span><span class="s2">()</span>
+            <span class="s2">}</span>
+            <span class="s0">for </span><span class="s1">user </span><span class="s0">in </span><span class="s1">users</span>
+        <span class="s2">]</span>
+    <span class="s2">})</span>
+
+<span class="s3"># Health check</span>
+<span class="s2">@</span><span class="s1">app</span><span class="s2">.</span><span class="s1">get</span><span class="s2">(</span><span class="s4">&quot;/health&quot;</span><span class="s2">)</span>
+<span class="s0">async def </span><span class="s1">health_check</span><span class="s2">():</span>
+    <span class="s0">return </span><span class="s1">JSONResponse</span><span class="s2">({</span><span class="s4">&quot;status&quot;</span><span class="s2">: </span><span class="s4">&quot;healthy&quot;</span><span class="s2">})</span>
+
+<span class="s0">if </span><span class="s1">__name__ </span><span class="s2">== </span><span class="s4">&quot;__main__&quot;</span><span class="s2">:</span>
+    <span class="s0">import </span><span class="s1">uvicorn</span>
+    <span class="s1">uvicorn</span><span class="s2">.</span><span class="s1">run</span><span class="s2">(</span><span class="s1">app</span><span class="s2">, </span><span class="s1">host</span><span class="s2">=</span><span class="s4">&quot;0.0.0.0&quot;</span><span class="s2">, </span><span class="s1">port</span><span class="s2">=</span><span class="s6">8000</span><span class="s2">)</span></pre>
+</body>
+</html>

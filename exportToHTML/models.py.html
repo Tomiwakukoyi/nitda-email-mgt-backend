@@ -1,0 +1,50 @@
+<html>
+<head>
+<title>models.py</title>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+<style type="text/css">
+.s0 { color: #cf8e6d;}
+.s1 { color: #bcbec4;}
+.s2 { color: #bcbec4;}
+.s3 { color: #6aab73;}
+</style>
+</head>
+<body bgcolor="#1e1f22">
+<table CELLSPACING=0 CELLPADDING=5 COLS=1 WIDTH="100%" BGCOLOR="#606060" >
+<tr><td><center>
+<font face="Arial, Helvetica" color="#000000">
+models.py</font>
+</center></td></tr></table>
+<pre><span class="s0">from </span><span class="s1">sqlalchemy </span><span class="s0">import </span><span class="s1">create_engine</span><span class="s2">, </span><span class="s1">Column</span><span class="s2">, </span><span class="s1">Integer</span><span class="s2">, </span><span class="s1">String</span><span class="s2">, </span><span class="s1">DateTime</span>
+<span class="s0">from </span><span class="s1">sqlalchemy</span><span class="s2">.</span><span class="s1">ext</span><span class="s2">.</span><span class="s1">declarative </span><span class="s0">import </span><span class="s1">declarative_base</span>
+<span class="s0">from </span><span class="s1">sqlalchemy</span><span class="s2">.</span><span class="s1">orm </span><span class="s0">import </span><span class="s1">sessionmaker</span>
+<span class="s0">from </span><span class="s1">datetime </span><span class="s0">import </span><span class="s1">datetime</span>
+<span class="s0">import </span><span class="s1">os</span>
+
+<span class="s1">DATABASE_URL </span><span class="s2">= </span><span class="s1">os</span><span class="s2">.</span><span class="s1">getenv</span><span class="s2">(</span><span class="s3">&quot;DATABASE_URL&quot;</span><span class="s2">, </span><span class="s3">&quot;sqlite:///./users.db&quot;</span><span class="s2">)</span>
+<span class="s1">engine </span><span class="s2">= </span><span class="s1">create_engine</span><span class="s2">(</span><span class="s1">DATABASE_URL</span><span class="s2">, </span><span class="s1">connect_args</span><span class="s2">={</span><span class="s3">&quot;check_same_thread&quot;</span><span class="s2">: </span><span class="s0">False</span><span class="s2">})</span>
+<span class="s1">SessionLocal </span><span class="s2">= </span><span class="s1">sessionmaker</span><span class="s2">(</span><span class="s1">autocommit</span><span class="s2">=</span><span class="s0">False</span><span class="s2">, </span><span class="s1">autoflush</span><span class="s2">=</span><span class="s0">False</span><span class="s2">, </span><span class="s1">bind</span><span class="s2">=</span><span class="s1">engine</span><span class="s2">)</span>
+<span class="s1">Base </span><span class="s2">= </span><span class="s1">declarative_base</span><span class="s2">()</span>
+
+
+<span class="s0">class </span><span class="s1">User</span><span class="s2">(</span><span class="s1">Base</span><span class="s2">):</span>
+    <span class="s1">__tablename__ </span><span class="s2">= </span><span class="s3">&quot;users&quot;</span>
+
+    <span class="s1">id </span><span class="s2">= </span><span class="s1">Column</span><span class="s2">(</span><span class="s1">Integer</span><span class="s2">, </span><span class="s1">primary_key</span><span class="s2">=</span><span class="s0">True</span><span class="s2">, </span><span class="s1">index</span><span class="s2">=</span><span class="s0">True</span><span class="s2">)</span>
+    <span class="s1">email </span><span class="s2">= </span><span class="s1">Column</span><span class="s2">(</span><span class="s1">String</span><span class="s2">, </span><span class="s1">unique</span><span class="s2">=</span><span class="s0">True</span><span class="s2">, </span><span class="s1">index</span><span class="s2">=</span><span class="s0">True</span><span class="s2">)</span>
+    <span class="s1">name </span><span class="s2">= </span><span class="s1">Column</span><span class="s2">(</span><span class="s1">String</span><span class="s2">)</span>
+    <span class="s1">google_id </span><span class="s2">= </span><span class="s1">Column</span><span class="s2">(</span><span class="s1">String</span><span class="s2">, </span><span class="s1">unique</span><span class="s2">=</span><span class="s0">True</span><span class="s2">)</span>
+    <span class="s1">created_at </span><span class="s2">= </span><span class="s1">Column</span><span class="s2">(</span><span class="s1">DateTime</span><span class="s2">, </span><span class="s1">default</span><span class="s2">=</span><span class="s1">datetime</span><span class="s2">.</span><span class="s1">utcnow</span><span class="s2">)</span>
+
+
+<span class="s1">Base</span><span class="s2">.</span><span class="s1">metadata</span><span class="s2">.</span><span class="s1">create_all</span><span class="s2">(</span><span class="s1">bind</span><span class="s2">=</span><span class="s1">engine</span><span class="s2">)</span>
+
+
+<span class="s0">def </span><span class="s1">get_db</span><span class="s2">():</span>
+    <span class="s1">db </span><span class="s2">= </span><span class="s1">SessionLocal</span><span class="s2">()</span>
+    <span class="s0">try</span><span class="s2">:</span>
+        <span class="s0">yield </span><span class="s1">db</span>
+    <span class="s0">finally</span><span class="s2">:</span>
+        <span class="s1">db</span><span class="s2">.</span><span class="s1">close</span><span class="s2">()</span></pre>
+</body>
+</html>
